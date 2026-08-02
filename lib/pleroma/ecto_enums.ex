@@ -26,3 +26,9 @@ defenum(Pleroma.DataMigration.State,
   failed: 4,
   manual: 5
 )
+
+defenum(Pleroma.User.NicknameRequest.State,
+  pending: 1,
+  approved: 2,
+  rejected: 3
+)

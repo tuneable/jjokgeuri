@@ -520,6 +520,19 @@ defmodule Pleroma.Web.Router do
       FrontendSettingsController,
       :delete_profile
     )
+
+    put("/profile/nickname", NicknameRequestController, :request_update)
+    delete("/profile/nickname", NicknameRequestController, :request_withdraw)
+    get("/profile/nickname/history", NicknameRequestController, :request_history)
+  end
+
+  # AdminAPI: admins and mods (staff) can perform these actions (if enabled by config)
+  scope "/api/v1/akkoma/admin", Pleroma.Web.AdminAPI do
+    pipe_through([:admin_api, :require_privileged_staff])
+
+    get("/nickname_requests", UserController, :show_nick_requests)
+    post("/nickname_requests/:user_id", UserController, :decide_nick_request)
+    post("/nickname_update/:user_id", UserController, :force_nick_change)
   end
 
   scope "/api/v1", Pleroma.Web.MastodonAPI do
