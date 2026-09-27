@@ -14,7 +14,8 @@ User=akkoma
 Environment="HOME=/opt/akkoma"
 ; Path to the folder containing the Akkoma installation.
 WorkingDirectory=/opt/akkoma
-; Path to the Mix binary.
+; Start the server, running any pending migrations beforehand.
+ExecStartPre=/opt/akkoma/bin/pleroma_ctl migrate
 ExecStart=/opt/akkoma/bin/pleroma start
 ExecStop=/opt/akkoma/bin/pleroma stop
 

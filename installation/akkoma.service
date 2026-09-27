@@ -27,9 +27,11 @@ Environment="ERL_AFLAGS=+sbwt none +sbwtdcpu none +sbwtdio none"
 Environment="HOME=/var/lib/akkoma"
 ; Path to the folder containing the Akkoma installation.
 WorkingDirectory=/opt/akkoma
-; Path to the Mix binary.
+; Start the server, running any pending migrations beforehand.
+ExecStartPre=/usr/bin/mix ecto.migrate
 ExecStart=/usr/bin/mix phx.server
-; If using asdf comment the above line and uncomment the one below instead
+; If using asdf comment the above lines and uncomment the ones below instead
+; ExecStartPre=/var/lib/akkoma/.asdf/shims/mix ecto.migrate
 ; ExecStart=/var/lib/akkoma/.asdf/shims/mix phx.server
 
 ; Some security directives.
