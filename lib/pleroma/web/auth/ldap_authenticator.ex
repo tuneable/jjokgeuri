@@ -79,6 +79,8 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
   defp bind_user(connection, ldap, name, password) do
     uid = Keyword.get(ldap, :uid, "cn")
     base = Keyword.get(ldap, :base)
+    bind_dn = Keyword.get(ldap, :bind_dn, nil)
+    bind_pass = Keyword.get(ldap, :bind_pass, nil)
 
     case :eldap.simple_bind(connection, "#{uid}=#{name},#{base}", password) do
       :ok ->
@@ -87,7 +89,7 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
             user
 
           _ ->
-            register_user(connection, base, uid, name)
+            register_user(connection, base, uid, name, bind_dn, bind_pass)
         end
 
       error ->
@@ -96,14 +98,32 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
     end
   end
 
-  defp register_user(connection, base, uid, name) do
+  defp search_user(connection, base, filter, bind_dn, bind_pass) do
+    if bind_dn && bind_pass do
+      case :eldap.simple_bind(connection, bind_dn, bind_pass) do
+        :ok -> :ok
+        error -> Logger.warning("Could not bind to LDAP service account: #{inspect(error)}")
+      end
+    end
+
     case :eldap.search(connection, [
            {:base, to_charlist(base)},
-           {:filter, :eldap.equalityMatch(to_charlist(uid), to_charlist(name))},
+           {:filter, filter},
            {:scope, :eldap.wholeSubtree()},
            {:timeout, @search_timeout}
          ]) do
-      {:ok, {:eldap_search_result, [{:eldap_entry, _, attributes}], _, _}} ->
+      {:ok, {:eldap_search_result, [{:eldap_entry, dn, attributes}], _, _}} ->
+        {:ok, dn, attributes}
+      error ->
+        error
+    end
+  end
+
+  defp register_user(connection, base, uid, name, bind_dn, bind_pass) do
+    filter = :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
+
+    case search_user(connection, base, filter, bind_dn, bind_pass) do
+      {:ok, dn, attributes} ->
         params = %{
           name: name,
           nickname: name,
