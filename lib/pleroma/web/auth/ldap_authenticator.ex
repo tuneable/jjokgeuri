@@ -79,11 +79,13 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
   defp bind_user(connection, ldap, name, password) do
     uid = Keyword.get(ldap, :uid, "cn")
     base = Keyword.get(ldap, :base)
-    bind_dn = Keyword.get(ldap, :bind_dn, nil)
-    bind_pass = Keyword.get(ldap, :bind_pass, nil)
+    search = Keyword.get(ldap, :search, false)
+    group = Keyword.get(ldap, :group)
+    bind_dn = Keyword.get(ldap, :bind_dn)
+    bind_pass = Keyword.get(ldap, :bind_pass)
 
-    case :eldap.simple_bind(connection, "#{uid}=#{name},#{base}", password) do
-      :ok ->
+    with {:ok, dn} <- fetch_dn(connection, base, uid, name, search, group, bind_dn, bind_pass),
+      :ok <- :eldap.simple_bind(connection, dn, password) do
         case fetch_user(name) do
           %User{} = user ->
             user
@@ -91,10 +93,30 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
           _ ->
             register_user(connection, base, uid, name, bind_dn, bind_pass)
         end
-
+    else
       error ->
         Logger.error("Could not bind user #{name} on LDAP: #{inspect(error)}")
         {:error, {:ldap_bind_error, error}}
+    end
+  end
+
+  defp fetch_dn(connection, base, uid, name, search, group, bind_dn, bind_pass) do
+    if search do
+      filter = if group do
+        :eldap.and([
+          :eldap.equalityMatch(~c"memberOf", to_charlist(group)),
+          :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
+        ])
+      else
+        :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
+      end
+
+      case search_user(connection, base, filter, bind_dn, bind_pass) do
+        {:ok, dn, _} -> {:ok, dn}
+        error -> error
+      end
+    else
+      {:ok, "#{uid}=#{name},#{base}"}
     end
   end
 
@@ -114,6 +136,8 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
          ]) do
       {:ok, {:eldap_search_result, [{:eldap_entry, dn, attributes}], _, _}} ->
         {:ok, dn, attributes}
+      {:ok, {:eldap_search_result, [], _, _}} ->
+        {:error, :user_not_found}
       error ->
         error
     end
@@ -123,7 +147,7 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
     filter = :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
 
     case search_user(connection, base, filter, bind_dn, bind_pass) do
-      {:ok, dn, attributes} ->
+      {:ok, _, attributes} ->
         params = %{
           name: name,
           nickname: name,
