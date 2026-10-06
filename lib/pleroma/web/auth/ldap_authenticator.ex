@@ -80,18 +80,20 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
     uid = Keyword.get(ldap, :uid, "cn")
     base = Keyword.get(ldap, :base)
     search = Keyword.get(ldap, :search, false)
-    group = Keyword.get(ldap, :group)
+    search_attr = Keyword.get(ldap, :search_attr)
+    search_group = Keyword.get(ldap, :search_group)
     bind_dn = Keyword.get(ldap, :bind_dn)
     bind_pass = Keyword.get(ldap, :bind_pass)
 
-    with {:ok, dn} <- fetch_dn(connection, base, uid, name, search, group, bind_dn, bind_pass),
-      :ok <- :eldap.simple_bind(connection, dn, password) do
-        case fetch_user(name) do
+    with {:ok, dn, attributes} <- fetch_dn(connection, base, uid, name, search, search_attr, search_group, bind_dn, bind_pass),
+      :ok <- :eldap.simple_bind(connection, dn, password),
+      {:ok, real_name} <- get_real_name(attributes, uid, name, search) do
+        case fetch_user(real_name) do
           %User{} = user ->
             user
 
           _ ->
-            register_user(connection, base, uid, name, bind_dn, bind_pass)
+            register_user(connection, base, uid, real_name, bind_dn, bind_pass)
         end
     else
       error ->
@@ -100,23 +102,32 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
     end
   end
 
-  defp fetch_dn(connection, base, uid, name, search, group, bind_dn, bind_pass) do
+  defp fetch_dn(connection, base, uid, name, search, search_attr, search_group, bind_dn, bind_pass) do
     if search do
-      filter = if group do
+      attr = if search_attr, do: search_attr, else: uid
+      filter = if search_group do
         :eldap.and([
-          :eldap.equalityMatch(~c"memberOf", to_charlist(group)),
-          :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
+          :eldap.equalityMatch(~c"memberOf", to_charlist(search_group)),
+          :eldap.equalityMatch(to_charlist(attr), to_charlist(name))
         ])
       else
-        :eldap.equalityMatch(to_charlist(uid), to_charlist(name))
+        :eldap.equalityMatch(to_charlist(attr), to_charlist(name))
       end
 
-      case search_user(connection, base, filter, bind_dn, bind_pass) do
-        {:ok, dn, _} -> {:ok, dn}
-        error -> error
+      search_user(connection, base, filter, bind_dn, bind_pass)
+    else
+      {:ok, "#{uid}=#{name},#{base}", []}
+    end
+  end
+
+  defp get_real_name(attributes, uid, name, search) do
+    if search do
+      case List.keyfind(attributes, to_charlist(uid), 0) do
+        {_, [attr]} -> {:ok, :erlang.list_to_binary(attr)}
+        _ -> {:error, {:missing_uid, uid}}
       end
     else
-      {:ok, "#{uid}=#{name},#{base}"}
+      {:ok, name}
     end
   end
 
@@ -173,3 +184,4 @@ defmodule Pleroma.Web.Auth.LDAPAuthenticator do
     end
   end
 end
+
