@@ -95,6 +95,26 @@ defmodule Pleroma.Web.RichMedia.ParserTest do
     assert {:error, _} = Parser.parse("https://example.com/malformed")
   end
 
+  test "falls back to YouTube oEmbed direct lookup when page HTML carries no metadata" do
+    assert {:ok, data} = Parser.parse("https://www.youtube.com/watch?v=YOUTUBETEST1")
+    assert data["title"] == "Test Video Title"
+    assert data["author_name"] == "Test Channel"
+    assert data["provider_name"] == "YouTube"
+    assert data["thumbnail_url"] == "https://i.ytimg.com/vi/YOUTUBETEST1/hqdefault.jpg"
+    assert data["image"] == "https://i.ytimg.com/vi/YOUTUBETEST1/hqdefault.jpg"
+    assert data["url"] == "https://www.youtube.com/watch?v=YOUTUBETEST1"
+  end
+
+  test "ignores non-YouTube hosts in direct lookup" do
+    assert %{} == Pleroma.Web.RichMedia.Parsers.OEmbed.direct_lookup("https://example.com/oembed")
+  end
+
+  test "falls back to YouTube oEmbed for http URLs without fetching http" do
+    assert {:ok, data} = Parser.parse("http://www.youtube.com/watch?v=YOUTUBETEST1")
+    assert data["title"] == "Test Video Title"
+    assert data["url"] == "http://www.youtube.com/watch?v=YOUTUBETEST1"
+  end
+
   test "returns error if getting page was not successful" do
     assert {:error, :overload} = Parser.parse("https://example.com/error")
   end

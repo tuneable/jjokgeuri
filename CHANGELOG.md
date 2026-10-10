@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 ### Fixed
+- fixed YouTube link previews staying empty when YouTube serves the bot fetch a shell page without metadata, by falling back to a direct YouTube oEmbed lookup (YouTube hosts only, https endpoint)
 - fixed the `verified_at` key in field entries of Masto API account responses being absent rather than explicitly `null`, technically violating the API schema
 - fixed new-AP-ID users not having field URL’s verified if the target links back to the display URL isntead of AP ID
 - updated the version of mint

@@ -1664,6 +1664,21 @@ defmodule HttpRequestMock do
     {:ok, %Tesla.Env{status: 200, body: File.read!("test/fixtures/rich_media/oembed.json")}}
   end
 
+  def get("https://www.youtube.com/watch?v=YOUTUBETEST1", _, _, _) do
+    {:ok,
+     %Tesla.Env{status: 200, body: File.read!("test/fixtures/rich_media/youtube_watch_shell.html")}}
+  end
+
+  def get(
+        "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DYOUTUBETEST1&format=json",
+        _,
+        _,
+        _
+      ) do
+    {:ok,
+     %Tesla.Env{status: 200, body: File.read!("test/fixtures/rich_media/youtube_oembed.json")}}
+  end
+
   def get("https://example.com/twitter-card", _, _, _) do
     {:ok, %Tesla.Env{status: 200, body: File.read!("test/fixtures/rich_media/twitter_card.html")}}
   end
@@ -1936,6 +1951,7 @@ defmodule HttpRequestMock do
     "https://example.com/twitter-card",
     "https://google.com/",
     "https://pleroma.local/notice/9kCP7V",
+    "https://www.youtube.com/watch?v=YOUTUBETEST1",
     "https://yahoo.com/"
   ]
 

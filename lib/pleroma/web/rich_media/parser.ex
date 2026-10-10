@@ -5,6 +5,8 @@
 defmodule Pleroma.Web.RichMedia.Parser do
   require Logger
 
+  alias Pleroma.Web.RichMedia.Parsers.OEmbed
+
   @config_impl Application.compile_env(:pleroma, [__MODULE__, :config_impl], Pleroma.Config)
 
   defp parsers do
@@ -22,7 +24,17 @@ defmodule Pleroma.Web.RichMedia.Parser do
       {:ok, data}
     else
       {:config, _} -> {:error, :rich_media_disabled}
-      {:url, {:error, reason}} -> {:error, {:url, reason}}
+      {:url, {:error, reason}} ->
+        case OEmbed.direct_lookup(url) do
+          data when data != %{} ->
+            data
+            |> Map.put("url", url)
+            |> clean_parsed_data()
+            |> check_parsed_data()
+
+          _ ->
+            {:error, {:url, reason}}
+        end
       e -> e
     end
   end
@@ -30,10 +42,23 @@ defmodule Pleroma.Web.RichMedia.Parser do
   defp parse_url(url) do
     with {:ok, %Tesla.Env{body: html}} <- Pleroma.Web.RichMedia.Helpers.rich_media_get(url),
          {:ok, html} <- Floki.parse_document(html) do
-      html
-      |> maybe_parse()
-      |> clean_parsed_data()
-      |> check_parsed_data()
+      case maybe_parse(html) do
+        data when data != %{} ->
+          data
+          |> clean_parsed_data()
+          |> check_parsed_data()
+
+        _ ->
+          case OEmbed.direct_lookup(url) do
+            data when data != %{} ->
+              data
+              |> clean_parsed_data()
+              |> check_parsed_data()
+
+            _ ->
+              {:error, {:invalid_metadata, %{}}}
+          end
+      end
     end
   end
 
