@@ -269,7 +269,7 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
         end
 
       attachment_data = object.data["attachment"] || []
-      attachments = render_many(attachment_data, StatusView, "attachment.json", as: :attachment)
+      attachments = render_attachments(attachment_data)
 
       created_at = Utils.to_masto_date(object.data["published"])
 
@@ -498,7 +498,7 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
     sensitive = object.data["sensitive"] || Enum.member?(hashtags, "nsfw")
 
     attachment_data = object.data["attachment"] || []
-    attachments = render_many(attachment_data, StatusView, "attachment.json", as: :attachment)
+    attachments = render_attachments(attachment_data)
 
     created_at = Utils.to_masto_date(object.data["updated"] || object.data["published"])
 
@@ -814,6 +814,26 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
       _ -> nil
     end
   end
+
+  # mastodon now puts link into `attachment` as `Link` on their ap object.
+  # these did not contain a common media type, so omit them while preserving PeerTube/Funkwhale obj as is
+  defp render_attachments(attachments) do
+    attachments
+    |> Enum.reject(&plain_link?/1)
+    |> render_many(StatusView, "attachment.json", as: :attachment)
+  end
+
+  defp plain_link?(%{"type" => "Link"} = attachment) do
+    media_type =
+      case attachment["url"] do
+        [%{} = url | _] -> url["mediaType"] || url["mimeType"]
+        _ -> nil
+      end
+
+    not (is_binary(media_type) and String.starts_with?(media_type, ["image/", "video/", "audio/"]))
+  end
+
+  defp plain_link?(_), do: false
 
   defp get_source_text(%{"content" => content} = _source) do
     content
