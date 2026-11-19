@@ -268,8 +268,7 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
           true -> CommonAPI.thread_muted?(opts[:for], activity)
         end
 
-      attachment_data = object.data["attachment"] || []
-      attachments = render_attachments(attachment_data)
+      attachments = render_attachments(object)
 
       created_at = Utils.to_masto_date(object.data["published"])
 
@@ -497,8 +496,7 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
       ) do
     sensitive = object.data["sensitive"] || Enum.member?(hashtags, "nsfw")
 
-    attachment_data = object.data["attachment"] || []
-    attachments = render_attachments(attachment_data)
+    attachments = render_attachments(object)
 
     created_at = Utils.to_masto_date(object.data["updated"] || object.data["published"])
 
@@ -815,25 +813,29 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
     end
   end
 
-  # mastodon now puts link into `attachment` as `Link` on their ap object.
-  # these did not contain a common media type, so omit them while preserving PeerTube/Funkwhale obj as is
-  defp render_attachments(attachments) do
-    attachments
-    |> Enum.reject(&plain_link?/1)
+  defp render_attachments(%Object{data: data}) do
+    content = data["content"] || ""
+
+    (data["attachment"] || [])
+    |> Enum.reject(&plain_link?(&1, content))
     |> render_many(StatusView, "attachment.json", as: :attachment)
   end
 
-  defp plain_link?(%{"type" => "Link"} = attachment) do
-    media_type =
+  # mastodon now puts link into `attachment` as `Link` on their ap object.
+  # do not list these into media_attachments if the link exist in the `content`.
+  defp plain_link?(%{"type" => "Link"} = attachment, content) do
+    url =
       case attachment["url"] do
-        [%{} = url | _] -> url["mediaType"] || url["mimeType"]
+        url when is_binary(url) -> url
+        [%{"href" => href} | _] -> href
         _ -> nil
       end
 
-    not (is_binary(media_type) and String.starts_with?(media_type, ["image/", "video/", "audio/"]))
+    is_binary(url) and
+      String.contains?(content, url)
   end
 
-  defp plain_link?(_), do: false
+  defp plain_link?(_, _), do: false
 
   defp get_source_text(%{"content" => content} = _source) do
     content
