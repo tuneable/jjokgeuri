@@ -832,7 +832,7 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
       end
 
     is_binary(url) and
-      String.contains?(content, url)
+      String.contains?(content, String.replace_suffix(url, "/", ""))
   end
 
   defp plain_link?(_, _), do: false
