@@ -831,8 +831,17 @@ defmodule Pleroma.Web.MastodonAPI.StatusView do
         _ -> nil
       end
 
-    is_binary(url) and
-      String.contains?(content, String.replace_suffix(url, "/", ""))
+    if is_binary(url) do
+      # URLs in content were HTML-escaped badonk badonk
+      escaped_link =
+        url
+        |> Plug.HTML.html_escape()
+        |> String.replace_suffix("/", "")
+
+      String.contains?(content, escaped_link)
+    else
+      false
+    end
   end
 
   defp plain_link?(_, _), do: false
