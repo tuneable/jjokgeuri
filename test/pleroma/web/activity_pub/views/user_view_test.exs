@@ -141,6 +141,18 @@ defmodule Pleroma.Web.ActivityPub.UserViewTest do
     assert %{"alsoKnownAs" => ^akas} = UserView.render("user.json", %{user: user})
   end
 
+  test "renders movedTo when the user moved to another account" do
+    user = insert(:user, moved_to_uri: "https://example.com/users/new")
+
+    assert %{"movedTo" => "https://example.com/users/new"} =
+             UserView.render("user.json", %{user: user})
+  end
+
+  test "omits movedTo for users that have not moved" do
+    user = insert(:user)
+    refute Map.has_key?(UserView.render("user.json", %{user: user}), "movedTo")
+  end
+
   describe "endpoints" do
     test "local users have a usable endpoints structure" do
       user = insert(:user)

@@ -1335,6 +1335,8 @@ defmodule Pleroma.Web.ActivityPub.ActivityPubTest do
 
       assert old_user.follower_address in recipients
 
+      assert Repo.get!(User, old_user.id).moved_to_uri == new_ap_id
+
       params = %{
         "op" => "move_following",
         "origin_id" => old_user.id,

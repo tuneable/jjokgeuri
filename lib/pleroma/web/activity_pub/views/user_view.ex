@@ -122,6 +122,7 @@ defmodule Pleroma.Web.ActivityPub.UserView do
         User.image_description(user.background)
       )
     )
+    |> maybe_put("movedTo", user.moved_to_uri)
     |> Map.merge(Utils.make_json_ld_header())
   end
 

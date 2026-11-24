@@ -151,6 +151,7 @@ defmodule Pleroma.User do
     field(:allow_following_move, :boolean, default: true)
     field(:actor_type, :string, default: "Person")
     field(:also_known_as, {:array, ObjectValidators.ObjectID}, default: [])
+    field(:moved_to_uri, :string)
     field(:outbox, :string)
     field(:inbox, :string)
     field(:shared_inbox, :string)

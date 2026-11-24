@@ -448,7 +448,8 @@ defmodule Pleroma.Web.ActivityPub.ActivityPub do
 
     with true <- origin.ap_id in target.also_known_as,
          {:ok, activity} <- insert(params, local),
-         _ <- notify_and_stream(activity) do
+         _ <- notify_and_stream(activity),
+         _ <- maybe_set_moved_to_uri(origin, target) do
       maybe_federate(activity)
 
       BackgroundWorker.enqueue("move_following", %{
@@ -462,6 +463,21 @@ defmodule Pleroma.Web.ActivityPub.ActivityPub do
       err -> err
     end
   end
+
+  # Persist the move target on the origin so its actor document keeps
+  # advertising `movedTo` — remote servers (e.g. Mastodon) clear their
+  # migrated marker on every actor refresh that lacks it.
+  defp maybe_set_moved_to_uri(%User{local: true, moved_to_uri: moved} = origin, %User{} = target) do
+    if moved != target.ap_id do
+      origin
+      |> Ecto.Changeset.change(%{moved_to_uri: target.ap_id})
+      |> Repo.update!()
+    end
+
+    :ok
+  end
+
+  defp maybe_set_moved_to_uri(_origin, _target), do: :ok
 
   def fetch_activities_for_context_query(context, opts) do
     public = Constants.as_public()
